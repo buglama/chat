@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/signup.css">
+    <link rel="stylesheet" href="https://site-assets.fontawesome.com/releases/v6.5.1/css/all.css">
+    <title>Sign Up</title>
+</head>
+
+<body>
+    <div class="signup">
+        <form id="signupForm">
+            <div class="signup-text-box">
+                <p class="signup-text-header text-header">Lets Register Account</p>
+                <p class="signup-text-paragraf text-paragraf">Hello! You have a greatful journey</p>
+            </div>
+
+            <div class="signup-input-box input-box">
+                <input type="text" id="name" placeholder="Full Name" required>
+            </div>
+
+            <div class="signup-input-box input-box">
+                <input type="email" id="email" placeholder="Email" required>
+            </div>
+
+            <div class="signup-input-box input-box">
+                <input type="password" id="password" placeholder="Password" required>
+            </div>
+
+            <button type="submit" class="signupBtn" id="signupBtn">Register</button>
+            <div id="error"></div>
+
+            <div class="login-or">
+                <div class="login-or-line"></div>
+                <p>or</p>
+                <div class="login-or-line"></div>
+            </div>
+
+            <div class="other-signin">
+                <a href="#">
+                    <i class="fa-brands fa-google"></i>
+                </a>
+                <a href="#">
+                    <i class="fa-brands fa-facebook-f"></i>
+                </a>
+                <a href="#">
+                    <i class="fa-brands fa-apple"></i>
+                </a>
+            </div>
+
+            <p>Already have an account? <a href="login.html">Sign in</a></p>
+        </form>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-auth.js";
+        import { firebaseConfig } from './assets/js/firebase-config.js';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+
+        const form = document.getElementById('signupForm');
+        const errorDiv = document.getElementById('error');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                await updateProfile(userCredential.user, {
+                    displayName: name
+                });
+                window.location.href = 'chat.html';
+            } catch (err) {
+                const messages = {
+                    'auth/email-already-in-use': 'Email already in use',
+                    'auth/invalid-email': 'Invalid email',
+                    'auth/weak-password': 'Password too weak'
+                };
+
+                errorDiv.textContent = messages[err.code] || 'Something went wrong';
+                errorDiv.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+
+</html>
