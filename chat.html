@@ -1,16 +1,221 @@
-<!-- chat.html -->
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <link rel="stylesheet" href="https://site-assets.fontawesome.com/releases/v6.5.1/css/all.css">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/chat.css">
+    <title>Chat</title>
+
+    <style>
+        .burger-menu {
+            font-size: 22px;
+            cursor: pointer;
+            padding: 10px;
+        }
+
+        .menu-panel {
+            display: none;
+            position: absolute;
+            top: 60px;
+            left: 10px;
+            width: 250px;
+            background: #222;
+            color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            z-index: 100;
+        }
+
+        .menu-panel input {
+            width: 100%;
+            padding: 8px;
+            border-radius: 5px;
+            border: none;
+            outline: none;
+            margin-bottom: 10px;
+        }
+
+        .search-result-item {
+            padding: 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            background: #333;
+            margin-bottom: 5px;
+            transition: 0.2s;
+        }
+
+        .search-result-item:hover {
+            background: #444;
+        }
+
+        .chat-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #ccc;
+            cursor: pointer;
+        }
+
+        .chat-item:hover {
+            background-color: #f4f4f4;
+        }
+
+        .chat-info {
+            flex: 1;
+            margin-left: 10px;
+        }
+    </style>
 </head>
 
 <body>
 
-    chat
+    <div class="main-screen">
+        <div class="header">
+            <div class="burger-menu" id="burgerMenu"><i class="fa-solid fa-bars"></i></div>
+            <p class="header" id="welcomeUser">Welcome</p>
+        </div>
+
+        <div class="menu-panel" id="menuPanel">
+            <input type="text" id="userSearchInput" placeholder="Search user...">
+            <div id="searchResults"></div>
+        </div>
+
+        <div class="chat-list" id="chatList">
+            <!-- Son chatlar buraya gələcək -->
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-auth.js";
+        import {
+            getFirestore,
+            collection,
+            query,
+            where,
+            orderBy,
+            getDocs,
+            getDoc,
+            doc,
+            setDoc,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js";
+        import { firebaseConfig } from './assets/js/firebase-config.js';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const burgerMenu = document.getElementById('burgerMenu');
+        const menuPanel = document.getElementById('menuPanel');
+        const searchInput = document.getElementById('userSearchInput');
+        const searchResults = document.getElementById('searchResults');
+        const chatList = document.getElementById('chatList');
+
+        burgerMenu.addEventListener('click', () => {
+            menuPanel.style.display = menuPanel.style.display === 'none' || menuPanel.style.display === '' ? 'block' : 'none';
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const currentUser = user;
+            document.getElementById('welcomeUser').textContent = `Welcome ${currentUser.displayName || 'User'}`;
+
+            // 🔎 Axtarış funksiyası
+            searchInput.addEventListener('input', async () => {
+                const queryText = searchInput.value.toLowerCase();
+                searchResults.innerHTML = '';
+
+                if (!queryText) return;
+
+                const usersRef = collection(db, 'users');
+                const snapshot = await getDocs(usersRef);
+
+                snapshot.forEach(docSnap => {
+                    const userData = docSnap.data();
+                    if (userData.uid === currentUser.uid) return;
+                    if (userData.name.toLowerCase().includes(queryText)) {
+                        const div = document.createElement('div');
+                        div.textContent = userData.name;
+                        div.dataset.uid = userData.uid;
+                        div.classList.add('search-result-item');
+                        searchResults.appendChild(div);
+                    }
+                });
+            });
+
+            // 👤 Axtarış nəticəsində user-ə klik
+            searchResults.addEventListener('click', async (e) => {
+                if (!e.target.classList.contains('search-result-item')) return;
+
+                const selectedUid = e.target.dataset.uid;
+                const chatId = [currentUser.uid, selectedUid].sort().join('_');
+                const chatRef = doc(db, 'chats', chatId);
+                const chatSnap = await getDoc(chatRef);
+
+                if (!chatSnap.exists()) {
+                    await setDoc(chatRef, {
+                        users: [currentUser.uid, selectedUid],
+                        lastMessage: '',
+                        lastMessageTime: new Date()
+                    });
+                }
+
+                window.location.href = `chat-room.html?chatId=${chatId}`;
+            });
+
+            // 💬 Real-time son chatları göstər
+            const chatsQuery = query(
+                collection(db, 'chats'),
+                where('users', 'array-contains', currentUser.uid),
+                orderBy('lastMessageTime', 'desc')
+            );
+
+            onSnapshot(chatsQuery, async (snapshot) => {
+                chatList.innerHTML = '';
+
+                if (snapshot.empty) {
+                    chatList.innerHTML = `<p style="text-align:center;color:gray;margin-top:20px;">Hələ heç kimlə danışmamısan 😅</p>`;
+                    return;
+                }
+
+                for (let chatDoc of snapshot.docs) {
+                    const data = chatDoc.data();
+                    const otherUid = data.users.find(uid => uid !== currentUser.uid);
+                    const userDoc = await getDoc(doc(db, 'users', otherUid));
+                    const userData = userDoc.exists() ? userDoc.data() : { name: 'Deleted User' };
+
+                    const div = document.createElement('div');
+                    div.classList.add('chat-item');
+                    div.dataset.chatid = chatDoc.id;
+                    div.innerHTML = `
+                        <img src="assets/img/user-placeholder.png" alt="user" class="chat-avatar" width="40">
+                        <div class="chat-info">
+                            <p class="chat-name"><strong>${userData.name}</strong></p>
+                            <p class="chat-lastmsg">${data.lastMessage || 'Yeni söhbət başla...'}</p>
+                        </div>
+                        <span class="chat-time">
+                            ${data.lastMessageTime?.toDate ? data.lastMessageTime.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                        </span>
+                    `;
+                    div.addEventListener('click', () => {
+                        window.location.href = `chat-room.html?chatId=${chatDoc.id}`;
+                    });
+
+                    chatList.appendChild(div);
+                }
+            });
+        });
+    </script>
 
 </body>
 

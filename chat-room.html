@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Room</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/chat-room.css">
+</head>
+
+<body>
+
+    <div class="chat-room">
+        <div class="chat-room-header">
+            <button id="backBtn">←</button>
+            <p id="chatName">Loading...</p>
+        </div>
+
+        <div class="messages" id="messages">
+            <!-- Mesajlar burda görsənəcək -->
+        </div>
+
+        <form id="messageForm" class="message-input">
+            <input type="text" id="messageText" placeholder="Type a message..." required>
+            <button type="submit">Send</button>
+        </form>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, where, getDocs, orderBy } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js";
+        import { firebaseConfig } from './assets/js/firebase-config.js';
+
+        // Firebase init
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Chat ID URL-dən gəlir (məs: chat-room.html?chatId=chat_001)
+        const urlParams = new URLSearchParams(window.location.search);
+        const chatId = urlParams.get('chatId');
+
+        const chatName = document.getElementById('chatName');
+        const messagesDiv = document.getElementById('messages');
+        const form = document.getElementById('messageForm');
+        const messageInput = document.getElementById('messageText');
+        const backBtn = document.getElementById('backBtn');
+
+        backBtn.addEventListener('click', () => {
+            window.location.href = 'chat.html';
+        });
+
+        // Mesajları yüklə
+        async function loadMessages() {
+            const q = query(collection(db, "chats", chatId, "messages"), orderBy("timestamp", "asc"));
+            const querySnapshot = await getDocs(q);
+            messagesDiv.innerHTML = "";
+
+            querySnapshot.forEach((doc) => {
+                const msg = doc.data();
+                const div = document.createElement("div");
+                div.classList.add("msg-item");
+                div.textContent = `${msg.senderName}: ${msg.text}`;
+                messagesDiv.appendChild(div);
+            });
+        }
+
+        loadMessages();
+
+        // Mesaj göndər
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            await addDoc(collection(db, "chats", chatId, "messages"), {
+                text,
+                senderName: "Farid", // login-dən gələcək real user
+                timestamp: new Date()
+            });
+
+            messageInput.value = "";
+            loadMessages();
+        });
+    </script>
+</body>
+
+</html>

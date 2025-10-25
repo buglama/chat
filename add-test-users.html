@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Test Users</title>
+</head>
+
+<body>
+    <h2>🧪 Test Users Upload Page</h2>
+    <p id="status">Yüklənir...</p>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js";
+        import { firebaseConfig } from './assets/js/firebase-config.js';
+
+        // Firebase init
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const status = document.getElementById('status');
+
+        // 🧠 Test user list
+        const testUsers = [
+            { name: "Orxan Əliyev", photoURL: "assets/img/user1.jpg" },
+            { name: "Leyla Məmmədova", photoURL: "assets/img/user2.jpg" },
+            { name: "Kamal Hüseynov", photoURL: "assets/img/user3.jpg" },
+            { name: "Nigar Əzizli", photoURL: "assets/img/user4.jpg" },
+            { name: "Emin Rüstəmov", photoURL: "assets/img/user5.jpg" },
+            { name: "Fidan Abbasova", photoURL: "assets/img/user6.jpg" },
+            { name: "Murad Əliyev", photoURL: "assets/img/user7.jpg" },
+            { name: "Aysel Qasımova", photoURL: "assets/img/user8.jpg" },
+            { name: "Elvin Məmmədli", photoURL: "assets/img/user9.jpg" },
+            { name: "Cavidan Rzayev", photoURL: "assets/img/user10.jpg" }
+        ];
+
+        async function addTestUsers() {
+            try {
+                for (let user of testUsers) {
+                    await addDoc(collection(db, "users"), {
+                        name: user.name,
+                        nameLower: user.name.toLowerCase(),
+                        photoURL: user.photoURL,
+                        createdAt: new Date()
+                    });
+                    console.log(`✅ Added: ${user.name}`);
+                }
+                status.textContent = "🔥 Bütün test istifadəçiləri əlavə olundu!";
+            } catch (error) {
+                console.error("❌ Xəta:", error);
+                status.textContent = "❌ Xəta baş verdi.";
+            }
+        }
+
+        addTestUsers();
+    </script>
+</body>
+
+</html>

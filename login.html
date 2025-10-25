@@ -53,17 +53,18 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js";
         import { firebaseConfig } from './assets/js/firebase-config.js';
 
         // Firebase initialize
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const db = getFirestore(app);
 
-        // Form elementini seçirik
+        // Form element
         const form = document.getElementById('loginForm');
         const errorDiv = document.getElementById('error');
 
-        // Form submit listener
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
@@ -71,22 +72,39 @@
             const password = document.getElementById('password').value;
 
             try {
-                await signInWithEmailAndPassword(auth, email, password);
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+
+                // Firestore-da yoxla
+                const userRef = doc(db, 'users', user.uid);
+                const userSnap = await getDoc(userRef);
+
+                if (!userSnap.exists()) {
+                    // Əgər user yoxdursa → əlavə et
+                    await setDoc(userRef, {
+                        uid: user.uid,
+                        name: user.displayName || '',
+                        nameLower: (user.displayName || '').toLowerCase(),
+                        email: user.email,
+                        photoURL: user.photoURL || '',
+                        createdAt: new Date()
+                    });
+                }
+
                 window.location.href = 'chat.html';
             } catch (err) {
-                // Firebase error kodları ilə mapping
                 const messages = {
                     'auth/user-not-found': 'User not found',
                     'auth/wrong-password': 'Incorrect password',
                     'auth/invalid-email': 'Invalid email'
                 };
-
-                // Qısa mesaj göstər
                 errorDiv.textContent = messages[err.code] || 'Something went wrong';
                 errorDiv.style.display = 'block';
             }
         });
     </script>
+
+
 </body>
 
 </html>

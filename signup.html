@@ -58,11 +58,15 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js";
         import { firebaseConfig } from './assets/js/firebase-config.js';
 
+        // Firebase init
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        const db = getFirestore(app);
 
+        // Form
         const form = document.getElementById('signupForm');
         const errorDiv = document.getElementById('error');
 
@@ -75,9 +79,21 @@
 
             try {
                 const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-                await updateProfile(userCredential.user, {
-                    displayName: name
+                const user = userCredential.user;
+
+                // Update profile
+                await updateProfile(user, { displayName: name });
+
+                // Firestore users kolleksiyasına əlavə et
+                await setDoc(doc(db, 'users', user.uid), {
+                    uid: user.uid,
+                    name: name,
+                    nameLower: name.toLowerCase(),
+                    email: email,
+                    photoURL: '',
+                    createdAt: new Date()
                 });
+
                 window.location.href = 'chat.html';
             } catch (err) {
                 const messages = {
@@ -85,12 +101,12 @@
                     'auth/invalid-email': 'Invalid email',
                     'auth/weak-password': 'Password too weak'
                 };
-
                 errorDiv.textContent = messages[err.code] || 'Something went wrong';
                 errorDiv.style.display = 'block';
             }
         });
     </script>
+
 </body>
 
 </html>
